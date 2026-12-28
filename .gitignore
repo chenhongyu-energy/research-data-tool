@@ -5,3 +5,13 @@ __pycache__/
 *.xls
 *.csv
 .streamlit/secrets.toml
+# 绘图练习脚本
+plot_test.py
+plot_dual.py
+plot_compare.py
+plot_paper.py
+
+# 绘图练习导出文件
+battery_comparison.html
+battery_comparison.png
+battery_comparison.svg

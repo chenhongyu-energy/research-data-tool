@@ -1,6 +1,7 @@
 import streamlit as st
 import numpy as np
 import pandas as pd
+import plotly.graph_objects as go
 
 # 设置网页信息
 st.set_page_config(
@@ -10,7 +11,7 @@ st.set_page_config(
 )
 
 st.title("🔬 科研数据分析工具")
-st.caption("陈泓宇 | 储能科学与工程 | V1.1")
+st.caption("陈泓宇 | 储能科学与工程 | V1.2")
 
 st.divider()
 
@@ -154,17 +155,472 @@ result = pd.DataFrame({
 
 st.dataframe(result, hide_index=True)
 
-# 第六部分：绘制曲线
-st.subheader("四、实验数据曲线")
-
-st.write(f"当前分析项目：{column}")
-
-st.line_chart(
-    result,
-    x="数据序号",
-    y="数值"
-)
+# 第六部分：自定义科研绘图
 
 st.divider()
 
-st.caption("科研数据分析工具 V1.1 | 陈泓宇")
+st.subheader("四、自定义科研绘图")
+
+st.markdown("#### 绘图参数设置")
+
+col1, col2 = st.columns(2)
+
+with col1:
+
+    chart_type = st.selectbox(
+        "选择图表类型",
+        ["折线图", "散点图", "柱状图"]
+    )
+
+    chart_title = st.text_input(
+        "图表标题",
+        "电池循环性能曲线"
+    )
+
+    color = st.color_picker(
+        "曲线颜色",
+        "#2563EB"
+    )
+
+with col2:
+
+    line_width = st.slider(
+        "曲线宽度", 1, 10, 3
+    )
+
+    marker_size = st.slider(
+        "数据点大小", 3, 20, 8
+    )
+
+    show_grid = st.checkbox(
+        "显示网格线",
+        value=True
+    )
+
+# 选择横纵坐标
+
+from plotly.subplots import make_subplots
+
+st.divider()
+
+st.markdown("#### 坐标轴与数据设置")
+
+# 准备绘图数据
+if mode == "上传 CSV 或 Excel 文件":
+
+    plot_df = df.copy()
+    columns = numeric_columns
+
+else:
+
+    plot_df = pd.DataFrame({
+        "实验次数": range(1, len(data) + 1),
+        "实验数据": data
+    })
+
+    columns = plot_df.columns.tolist()
+
+# 选择横坐标
+x_column = st.selectbox(
+    "选择 X 轴",
+    columns
+)
+
+# 选择多条曲线
+available_y = [
+    c for c in columns if c != x_column
+]
+
+if not available_y:
+    st.warning("至少需要两个数值列才能自定义横纵坐标。")
+    st.stop()
+
+y_columns = st.multiselect(
+    "选择左侧 Y 轴（可以多选）",
+    available_y,
+    default=[available_y[0]]
+)
+
+if not y_columns:
+    st.warning("请至少选择一个 Y 轴数据列。")
+    st.stop()
+
+# 双Y轴开关
+dual_axis = st.checkbox("启用双 Y 轴")
+
+right_column = None
+
+if dual_axis:
+
+    remaining = [
+        c for c in available_y
+        if c not in y_columns
+    ]
+
+    if remaining:
+
+        right_column = st.selectbox(
+            "选择右侧 Y 轴",
+            remaining
+        )
+
+    else:
+
+        st.warning("请为右侧 Y 轴保留一个数据列。")
+        st.stop()
+
+# 自定义坐标轴名称
+st.markdown("#### 坐标轴名称")
+
+col_a, col_b = st.columns(2)
+
+with col_a:
+
+    x_label = st.text_input(
+        "X 轴名称",
+        x_column
+    )
+
+with col_b:
+
+    y_label = st.text_input(
+        "左 Y 轴名称",
+        "、".join(y_columns)
+    )
+
+if dual_axis:
+
+    right_label = st.text_input(
+        "右 Y 轴名称",
+        right_column
+    )
+
+# 自定义坐标轴范围
+st.markdown("#### 坐标轴范围与刻度")
+
+custom_range = st.checkbox(
+    "手动设置坐标轴范围和刻度"
+)
+
+# 坐标轴设置函数
+def axis_settings(label, values, key):
+
+    valid = pd.to_numeric(
+        values, errors="coerce"
+    ).dropna()
+
+    valid = valid[np.isfinite(valid)]
+
+    if valid.empty:
+        st.error(f"{label}没有有效数据。")
+        st.stop()
+
+    low = float(valid.min())
+    high = float(valid.max())
+
+    if low == high:
+        low -= 1
+        high += 1
+
+    st.write(label)
+
+    a, b, c = st.columns(3)
+
+    with a:
+        minimum = st.number_input(
+            "最小值",
+            value=low,
+            key=key + "_min",
+            format="%.4f"
+        )
+
+    with b:
+        maximum = st.number_input(
+            "最大值",
+            value=high,
+            key=key + "_max",
+            format="%.4f"
+        )
+
+    with c:
+        interval = st.number_input(
+            "刻度间距",
+            value=(high - low) / 5,
+            key=key + "_step",
+            format="%.4f"
+        )
+
+    if minimum >= maximum:
+        st.error("最小值必须小于最大值。")
+        st.stop()
+
+    if interval <= 0:
+        st.error("刻度间距必须大于零。")
+        st.stop()
+
+    if (maximum - minimum) / interval > 500:
+        st.error("刻度过于密集，请增大刻度间距。")
+        st.stop()
+
+    return dict(
+        range=[minimum, maximum],
+        dtick=interval,
+        tick0=minimum
+    )
+
+x_settings = {}
+y_settings = {}
+right_settings = {}
+
+if custom_range:
+
+    x_settings = axis_settings(
+        "X 轴",
+        plot_df[x_column],
+        "x_" + x_column
+    )
+
+    y_settings = axis_settings(
+        "左 Y 轴",
+        pd.concat([
+            plot_df[c] for c in y_columns
+        ]),
+        "y_" + str(y_columns)
+    )
+
+    if dual_axis:
+
+        right_settings = axis_settings(
+            "右 Y 轴",
+            plot_df[right_column],
+            "right_" + right_column
+        )
+
+# 创建绘图画布
+fig = make_subplots(
+    specs=[[{"secondary_y": True}]]
+) if dual_axis else go.Figure()
+
+# 设置曲线配色
+colors = [
+    color,
+    "#DC2626",
+    "#059669",
+    "#9333EA",
+    "#EA580C",
+    "#0891B2"
+]
+
+# 添加曲线的函数
+def create_trace(column_name, trace_color):
+
+    x_values = plot_df[x_column]
+    y_values = plot_df[column_name]
+
+    if chart_type == "柱状图":
+
+        return go.Bar(
+            x=x_values,
+            y=y_values,
+            name=column_name,
+            marker_color=trace_color
+        )
+
+    return go.Scatter(
+        x=x_values,
+        y=y_values,
+        name=column_name,
+        mode=(
+            "lines+markers"
+            if chart_type == "折线图"
+            else "markers"
+        ),
+        line=dict(
+            color=trace_color,
+            width=line_width
+        ),
+        marker=dict(
+            color=trace_color,
+            size=marker_size
+        )
+    )
+
+# 绘制左侧Y轴曲线
+for i, name in enumerate(y_columns):
+
+    trace = create_trace(
+        name,
+        colors[i % len(colors)]
+    )
+
+    if dual_axis:
+        fig.add_trace(trace, secondary_y=False)
+    else:
+        fig.add_trace(trace)
+
+# 绘制右侧Y轴曲线
+if dual_axis:
+
+    right_color = st.color_picker(
+        "右侧 Y 轴曲线颜色",
+        "#E11D48"
+    )
+
+    fig.add_trace(
+        create_trace(right_column, right_color),
+        secondary_y=True
+    )
+
+# 设置图表整体样式
+fig.update_layout(
+    title=chart_title,
+    title_x=0.5,
+    template="plotly_white",
+    height=650,
+
+    font=dict(
+        family="Microsoft YaHei",
+        size=16,
+        color="black"
+    ),
+
+    plot_bgcolor="white",
+    paper_bgcolor="white",
+
+    hovermode="x unified",
+
+    legend=dict(
+        orientation="h",
+        x=0.5,
+        xanchor="center",
+        y=1.08
+    ),
+
+    margin=dict(t=130),
+    barmode="group"
+)
+
+# 横坐标设置
+fig.update_xaxes(
+    title_text=x_label,
+    showgrid=show_grid,
+    showline=True,
+    linewidth=2,
+    linecolor="black",
+    mirror=True,
+    ticks="inside",
+    **x_settings
+)
+
+# 左侧纵坐标设置
+left_style = dict(
+    title_text=y_label,
+    showgrid=show_grid,
+    showline=True,
+    linewidth=2,
+    linecolor="black",
+    mirror=not dual_axis,
+    ticks="inside",
+    **y_settings
+)
+
+if dual_axis:
+
+    fig.update_yaxes(
+        secondary_y=False,
+        **left_style
+    )
+
+    fig.update_yaxes(
+        title_text=right_label,
+        secondary_y=True,
+        showgrid=False,
+        showline=True,
+        linewidth=2,
+        ticks="inside",
+        color=right_color,
+        **right_settings
+    )
+
+else:
+
+    fig.update_yaxes(**left_style)
+
+# 在网页中显示图表
+st.divider()
+
+st.subheader("五、科研图表预览")
+
+st.plotly_chart(
+    fig,
+    theme=None,
+    width="stretch"
+)
+
+# 文件导出
+st.divider()
+
+st.subheader("六、图片与数据导出")
+
+# 导出选中的数据
+export_columns = [x_column] + y_columns
+
+if dual_axis:
+    export_columns.append(right_column)
+
+export_df = plot_df[export_columns]
+
+csv_data = export_df.to_csv(
+    index=False
+).encode("utf-8-sig")
+
+st.download_button(
+    label="📊 下载绘图数据 CSV",
+    data=csv_data,
+    file_name="research_data.csv",
+    mime="text/csv"
+)
+
+# 选择图片格式
+image_format = st.radio(
+    "选择图片格式",
+    ["PNG", "SVG"],
+    horizontal=True
+)
+
+# 生成高清图片
+if st.button("生成科研图片"):
+
+    try:
+
+        with st.spinner("正在生成科研图片..."):
+
+            image_data = fig.to_image(
+                format=image_format.lower(),
+                width=1000,
+                height=700,
+                scale=4 if image_format == "PNG" else 1
+            )
+
+        st.download_button(
+            label="📥 下载科研图片",
+            data=image_data,
+            file_name=(
+                "research_figure."
+                + image_format.lower()
+            ),
+            mime=(
+                "image/png"
+                if image_format == "PNG"
+                else "image/svg+xml"
+            ),
+            on_click="ignore"
+        )
+
+    except Exception as e:
+
+        st.error(f"图片生成失败：{e}")
+
+st.divider()
+
+st.caption("科研数据分析工具 V1.2 | 陈泓宇")

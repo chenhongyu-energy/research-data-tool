@@ -11,7 +11,50 @@ st.set_page_config(
 )
 
 st.title("🔬 科研数据分析工具")
-st.caption("陈泓宇 | 储能科学与工程 | V1.2")
+st.caption("陈泓宇 | 储能科学与工程 | V1.3")
+
+# 使用说明折叠面板
+with st.expander("📖 使用说明与操作指南", expanded=False):
+
+    st.markdown("""
+    ### 一、数据导入
+
+    - 支持手动输入实验数据，使用英文逗号分隔。
+    - 支持上传 Excel 和 CSV 文件。
+    - 建议将第一行设置为数据列名称。
+
+    ### 二、数据统计
+
+    - 平均值
+    - 最大值与最小值
+    - 样本标准差
+    - 有效数据数量
+
+    ### 三、科研绘图
+
+    - 支持自定义 X 轴和 Y 轴。
+    - 支持多组实验数据对比。
+    - 支持双 Y 轴绘图。
+    - 支持调整颜色、线宽、坐标范围和刻度。
+
+    ### 四、数据导出
+
+    - PNG 高清图片
+    - SVG 矢量图片
+    - CSV 数据文件
+
+    ### 五、应用信息
+
+    开发者：陈泓宇
+
+    专业：储能科学与工程
+
+    [访问个人科研主页](https://chenhongyu-energy.github.io/)
+
+    [查看项目源代码](https://github.com/chenhongyu-energy/research-data-tool)
+    """)
+
+    st.warning("请勿上传未经授权的科研数据及敏感信息。")
 
 st.divider()
 
@@ -623,4 +666,4 @@ if st.button("生成科研图片"):
 
 st.divider()
 
-st.caption("科研数据分析工具 V1.2 | 陈泓宇")
+st.caption("科研数据分析工具 V1.3 | 陈泓宇")
